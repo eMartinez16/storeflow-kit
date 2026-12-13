@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storeflow Kit: n8n workflows for Shopify stores</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<meta name="description" content="Two n8n workflows for Shopify stores: draft replies for 'where is my order?' emails in Gmail, and send paid orders to Google Sheets without duplicates.">
+<style>
+  :root {
+    --bg: #0a0a0b;
+    --surface: #111113;
+    --surface-2: #151517;
+    --ink: #ededef;
+    --heading: #ffffff;
+    --muted: #8a8f98;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-strong: rgba(255, 255, 255, 0.14);
+    --accent: #7c8cff;
+    --accent-soft: rgba(124, 140, 255, 0.12);
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    position: relative;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 720px;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px);
+    background-size: 48px 48px;
+    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 20%, transparent 75%);
+    mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 20%, transparent 75%);
+    z-index: 0;
+  }
+  body::after {
+    content: "";
+    position: absolute;
+    top: -260px;
+    left: 50%;
+    width: 900px;
+    height: 620px;
+    transform: translateX(-50%);
+    pointer-events: none;
+    background: radial-gradient(closest-side, rgba(124, 140, 255, 0.20), rgba(124, 140, 255, 0.06) 55%, transparent 100%);
+    z-index: 0;
+  }
+  a { color: var(--muted); transition: color .15s ease; }
+  a:hover { color: var(--heading); }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 0 22px; position: relative; z-index: 1; }
+  header.top {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { font-weight: 600; letter-spacing: -0.01em; font-size: 1rem; color: var(--heading); }
+  .lang { font-size: .85rem; display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,0.02); }
+  .lang button { background: none; border: 0; border-radius: 999px; padding: 3px 12px; cursor: pointer; color: var(--muted); font: inherit; }
+  .lang button[aria-pressed="true"] { background: rgba(255,255,255,0.1); color: var(--heading); }
+  .hero { padding: 88px 0 64px; text-align: center; }
+  .tag {
+    display: inline-block; font-size: .75rem; text-transform: uppercase; letter-spacing: 1.4px; font-weight: 500;
+    color: var(--accent); background: var(--accent-soft); border: 1px solid rgba(124, 140, 255, 0.25);
+    padding: 4px 12px; border-radius: 999px; margin-bottom: 22px;
+  }
+  h1 {
+    font-weight: 600; font-size: clamp(2rem, 5vw, 3.1rem); line-height: 1.12;
+    letter-spacing: -0.035em; margin: 0 auto 18px; max-width: 760px; color: var(--heading);
+  }
+  .lead { font-size: 1.12rem; color: var(--muted); max-width: 600px; margin: 0 auto 32px; letter-spacing: -0.005em; }
+  .btn {
+    display: inline-block; background: var(--heading); color: #0a0a0b; text-decoration: none;
+    padding: 12px 24px; border-radius: 999px; font-weight: 600; font-size: .98rem; letter-spacing: -0.01em;
+    border: 1px solid var(--heading); transition: background .15s ease, transform .15s ease;
+  }
+  .btn:hover { background: #d9d9de; color: #0a0a0b; }
+  .btn-note { display: block; margin-top: 14px; font-size: .88rem; color: var(--muted); }
+  section { padding: 56px 0; border-top: 1px solid var(--line); }
+  h2 { font-weight: 600; font-size: 1.6rem; margin: 0 0 22px; letter-spacing: -0.025em; color: var(--heading); }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .card {
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
+    border: 1px solid var(--line); border-radius: 16px; padding: 24px;
+  }
+  .card h3 { margin: 0 0 10px; font-size: 1.05rem; font-weight: 600; letter-spacing: -0.015em; color: var(--heading); }
+  .card p { margin: 0; color: var(--muted); }
+  .bonus { margin: 18px 0 0; color: var(--muted); }
+  #safety ul, #details ul { color: var(--muted); }
+  li::marker { color: var(--accent); }
+  strong { color: var(--heading); font-weight: 600; }
+  .price-box {
+    background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(124,140,255,0.08), transparent 70%), var(--surface);
+    border: 1px solid var(--line-strong); border-radius: 18px; padding: 30px;
+  }
+  .price { font-size: 2.2rem; font-weight: 600; letter-spacing: -0.03em; margin: 0; color: var(--heading); }
+  .price small { font-size: 1rem; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+  ul { padding-left: 20px; margin: 16px 0 24px; }
+  li { margin: 7px 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+  .privacy {
+    background: var(--accent-soft); border: 1px solid rgba(124, 140, 255, 0.2);
+    border-left: 3px solid var(--accent); padding: 14px 18px; border-radius: 10px; margin-top: 18px; color: #c9cbe0;
+  }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 44px; color: var(--muted); font-size: .9rem; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+  footer nav a { text-decoration: none; }
+  footer p { margin: 14px 0 0; }
+  [data-lang="es"] { display: none; }
+  body.es [data-lang="en"] { display: none; }
+  body.es [data-lang="es"] { display: revert; }
+  @media (max-width: 680px) { .cards, .two { grid-template-columns: 1fr; } .hero { padding: 60px 0 44px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">Storeflow Kit</div>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" id="btn-en" aria-pressed="true" onclick="setLang('en')">EN</button>
+      <button type="button" id="btn-es" aria-pressed="false" onclick="setLang('es')">ES</button>
+    </div>
+  </header>
+
+  <div class="hero">
+    <span class="tag" data-lang="en">Presale</span>
+    <span class="tag" data-lang="es">Preventa</span>
+    <h1 data-lang="en">"Where is my order?" drafts and orders in Google Sheets, with n8n</h1>
+    <h1 data-lang="es">Borradores de "¿dónde está mi pedido?" y pedidos en Google Sheets, con n8n</h1>
+    <p class="lead" data-lang="en">Two n8n workflows for Shopify stores. They do the repetitive part and leave the sending to you. Nothing goes out on its own.</p>
+    <p class="lead" data-lang="es">Dos workflows de n8n para tiendas Shopify. Hacen la parte repetitiva y el envío queda en tus manos. Nada sale solo.</p>
+    <!-- PLACEHOLDER: replace https://buy.polar.sh/polar_cl_JpHKdFRYZiOYiksP7b0PSPbrRFN7O5cPI0Xl40IiKPR with the real Polar checkout link when it exists -->
+    <a class="btn" href="https://buy.polar.sh/polar_cl_JpHKdFRYZiOYiksP7b0PSPbrRFN7O5cPI0Xl40IiKPR" data-lang="en">Get it in presale for USD 19</a>
+    <a class="btn" href="https://buy.polar.sh/polar_cl_JpHKdFRYZiOYiksP7b0PSPbrRFN7O5cPI0Xl40IiKPR" data-lang="es">Reservalo en preventa por USD 19</a>
+    <span class="btn-note" data-lang="en">One-time payment via Polar. Full refund if we don't deliver within 3 weeks.</span>
+    <span class="btn-note" data-lang="es">Pago único con Polar. Te devolvemos todo si no lo entregamos dentro de las 3 semanas.</span>
+  </div>
+
+  <section id="workflows">
+    <h2 data-lang="en">What's inside</h2>
+    <h2 data-lang="es">Qué incluye</h2>
+    <div class="cards">
+      <div class="card">
+        <h3 data-lang="en">1. Drafts for "where is my order?" emails</h3>
+        <h3 data-lang="es">1. Borradores para mails de "¿dónde está mi pedido?"</h3>
+        <p data-lang="en">It reads the email that arrives in your Gmail, looks up the order in your Shopify store and leaves a draft reply in the same thread. You review it and send it yourself.</p>
+        <p data-lang="es">Lee el mail que llega a tu Gmail, busca el pedido en tu Shopify y deja un borrador de respuesta en el mismo hilo. Lo revisás y lo mandás vos.</p>
+      </div>
+      <div class="card">
+        <h3 data-lang="en">2. Paid orders to Google Sheets</h3>
+        <h3 data-lang="es">2. Pedidos pagados a Google Sheets</h3>
+        <p data-lang="en">It adds each paid order as a row, without repeating it if Shopify sends the notification twice. Once a day it checks recent orders and adds any that are missing.</p>
+        <p data-lang="es">Agrega cada pedido pagado como fila, sin repetirlo si Shopify manda el aviso dos veces. Una vez por día repasa los pedidos recientes y agrega los que falten.</p>
+      </div>
+    </div>
+    <p class="bonus" data-lang="en">Bonus: a workflow that prepares a draft asking for a review after delivery.</p>
+    <p class="bonus" data-lang="es">De extra: un workflow que prepara un borrador para pedir una reseña después de la entrega.</p>
+  </section>
+
+  <section id="safety">
+    <h2 data-lang="en">It drafts, you decide</h2>
+    <h2 data-lang="es">Redacta, vos decidís</h2>
+    <div data-lang="en">
+      <ul>
+        <li>It does not send any email. Everything stays as a draft in Gmail.</li>
+        <li>Emails that look like they're trying to give the AI instructions go to review.</li>
+        <li>If the email has no order number and the order can't be identified safely, the draft marks "[NEEDS A HUMAN]" instead of guessing.</li>
+        <li>If there is no tracking number, the draft does not invent delivery dates.</li>
+      </ul>
+      <p class="privacy">Privacy: order and email data go through your own n8n and your own AI provider account. We don't host anything and we don't see your customers' data.</p>
+    </div>
+    <div data-lang="es">
+      <ul>
+        <li>No envía ningún mail. Todo queda como borrador en Gmail.</li>
+        <li>Los mails que parecen intentar darle instrucciones a la IA quedan para revisión.</li>
+        <li>Si el mail no trae el número de pedido y el pedido no se puede identificar con seguridad, el borrador marca "[NEEDS A HUMAN]" en vez de adivinar.</li>
+        <li>Si no hay número de seguimiento, el borrador no inventa fechas de entrega.</li>
+      </ul>
+      <p class="privacy">Privacidad: los datos de pedidos y mails pasan por tu propio n8n y tu propia cuenta del proveedor de IA. No hosteamos nada y no vemos los datos de tus clientes.</p>
+    </div>
+  </section>
+
+  <section id="price">
+    <h2 data-lang="en">Presale</h2>
+    <h2 data-lang="es">Preventa</h2>
+    <div class="price-box">
+      <p class="price" data-lang="en">USD 19 <small>presale. After launch, USD 29.</small></p>
+      <p class="price" data-lang="es">USD 19 <small>en preventa. Después del lanzamiento, USD 29.</small></p>
+      <div data-lang="en">
+        <ul>
+          <li>Delivery by download: you get the JSON files to import into your n8n and a setup guide.</li>
+          <li>If we don't deliver within 3 weeks of your purchase, you get a full refund.</li>
+          <li><strong>Setup support is not included.</strong> The guide explains the steps, but you do the setup yourself.</li>
+          <li>Payment via Polar.</li>
+        </ul>
+      </div>
+      <div data-lang="es">
+        <ul>
+          <li>Entrega por descarga: recibís los archivos JSON para importar en tu n8n y una guía de instalación.</li>
+          <li>Si no lo entregamos dentro de las 3 semanas desde tu compra, te devolvemos el total.</li>
+          <li><strong>No incluye soporte de configuración.</strong> La guía explica los pasos, pero la instalación la hacés vos.</li>
+          <li>Pago con Polar.</li>
+        </ul>
+      </div>
+      <!-- PLACEHOLDER: replace https://buy.polar.sh/polar_cl_JpHKdFRYZiOYiksP7b0PSPbrRFN7O5cPI0Xl40IiKPR with the real Polar checkout link when it exists -->
+      <a class="btn" href="https://buy.polar.sh/polar_cl_JpHKdFRYZiOYiksP7b0PSPbrRFN7O5cPI0Xl40IiKPR" data-lang="en">Buy the presale</a>
+      <a class="btn" href="https://buy.polar.sh/polar_cl_JpHKdFRYZiOYiksP7b0PSPbrRFN7O5cPI0Xl40IiKPR" data-lang="es">Comprar la preventa</a>
+    </div>
+  </section>
+
+  <section id="details">
+    <div class="two">
+      <div>
+        <h2 data-lang="en">What you need</h2>
+        <h2 data-lang="es">Qué necesitás</h2>
+        <ul data-lang="en">
+          <li>n8n (self-hosted or cloud).</li>
+          <li>A Shopify store and an app with read-only access to orders.</li>
+          <li>A Gmail account and a Google Sheets spreadsheet.</li>
+          <li>An API key from an AI provider for workflow 1 (separate cost, depending on your usage).</li>
+        </ul>
+        <ul data-lang="es">
+          <li>n8n (propio o en la nube).</li>
+          <li>Una tienda Shopify y una app con permiso de solo lectura de pedidos.</li>
+          <li>Una cuenta de Gmail y una planilla de Google Sheets.</li>
+          <li>Una clave de un proveedor de IA para el workflow 1 (tiene costo aparte, según tu uso).</li>
+        </ul>
+      </div>
+      <div>
+        <h2 data-lang="en">What it doesn't do</h2>
+        <h2 data-lang="es">Qué no hace / qué puede fallar</h2>
+        <ul data-lang="en">
+          <li>The draft is written by an AI model and can be wrong or sound odd. Always review it before sending.</li>
+          <li>It doesn't answer refund, change or complaint questions.</li>
+          <li>The daily check finds orders that didn't arrive, within the number of days you set. It doesn't fix rows that someone edited by hand.</li>
+          <li>By default, Shopify only lets apps read orders from the last 60 days.</li>
+          <li>Version changes in n8n or in the Shopify API may require adjustments.</li>
+          <li>Setup and support are not included.</li>
+        </ul>
+        <ul data-lang="es">
+          <li>El borrador lo escribe un modelo de IA y puede equivocarse o sonar raro. Revisalo siempre antes de mandarlo.</li>
+          <li>No responde preguntas de reembolsos, cambios ni reclamos.</li>
+          <li>El repaso diario encuentra pedidos que no llegaron, dentro de la ventana de días que configures. No corrige filas que alguien editó a mano.</li>
+          <li>Shopify solo deja leer por defecto los pedidos de los últimos 60 días.</li>
+          <li>Los cambios de versión de n8n o de la API de Shopify pueden obligar a ajustar algo.</li>
+          <li>No incluye instalación ni soporte.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <!-- PLACEHOLDERS: point these to the real pages and contact email before publishing -->
+    <nav>
+      <a href="#terms-placeholder" data-lang="en">Terms</a>
+      <a href="#terms-placeholder" data-lang="es">Términos</a>
+      <a href="#refund-placeholder" data-lang="en">Refund policy (full refund if not delivered within 3 weeks)</a>
+      <a href="#refund-placeholder" data-lang="es">Política de reembolso (total si no se entrega en 3 semanas)</a>
+      <a href="mailto:CONTACT_EMAIL_PLACEHOLDER" data-lang="en">Contact</a>
+      <a href="mailto:CONTACT_EMAIL_PLACEHOLDER" data-lang="es">Contacto</a>
+    </nav>
+    <p>© 2026 Storeflow Kit</p>
+  </footer>
+</div>
+<script>
+  function setLang(l) {
+    document.body.classList.toggle('es', l === 'es');
+    document.documentElement.lang = l;
+    document.getElementById('btn-en').setAttribute('aria-pressed', l === 'en');
+    document.getElementById('btn-es').setAttribute('aria-pressed', l === 'es');
+  }
+<\/script>
+</body>
+</html>
